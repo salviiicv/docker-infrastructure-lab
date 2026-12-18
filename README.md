@@ -1,9 +1,9 @@
 # Docker Infrastructure Lab
 
-![Version](https://img.shields.io/badge/version-0.1.0-blue)
+![Version](https://img.shields.io/badge/version-0.2.0-blue)
 ![Language](https://img.shields.io/badge/language-Python-green)
 ![Platform](https://img.shields.io/badge/platform-Linux-orange)
-![Tests](https://img.shields.io/badge/tests-2-blue)
+![Tests](https://img.shields.io/badge/tests-12-blue)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 A containerized infrastructure lab focused on service
@@ -32,25 +32,44 @@ service availability and security-conscious design.
 
 - Custom Docker image.
 - Lightweight Python base image.
+- Docker Compose deployment.
 - Automatic restart policy.
 - Container health checks.
+- Environment-based configuration.
+- CPU, memory and process limits.
+
+### Networking
+
+- Custom Docker bridge network.
+- Restricted port exposure.
+- Remote access through SSH tunneling.
 
 ### Security
 
 - Non-root container user.
-- Restrict port exposure.
-- Remote access through SSH tunneling.
+- Linux capability removal.
+- Privilege escalation restrictions.
+- Read-only root filesystem.
+- Temporary in-memory storage.
+
+### Logging
+
+- HTTP access logging.
+- Container log management.
+- Automatic log rotation.
 
 ### Testing
 
 - Automated integration tests.
 - Application availability verification.
+- Service health verification.
 
 ## Requirements
 
 - Linux operating system.
+- Git
 - Docker Engine.
-- Docker CLI.
+- Docker Compose v2.
 - Python 3 for automated testing.
 - Curl for service verification.
 
@@ -58,25 +77,36 @@ The project was developed on Debian 13
 
 ## Installation
 
-Build the Docker image:
+Clone the repository:
 
 ```bash
-sudo docker build -t docker-infrastructure-lab:0.1.0 .
+git clone https://github.com/salviiicv/docker-infrastructure-lab.git
+cd docker-infrastructure-lab
 ```
 
-Create and start the container:
+Create the local configuration for a new installation:
 
 ```bash
-sudo docker run -d --name inventory-app \
-	--restart unless-stopped \
-	-p 127.0.0.1:8000:8000 \
-	docker-infrastructure-lab:0.1.0
+cp .env.example .env
+chmod 600 .env
+```
+
+Validate the configuration:
+
+```bash
+sudo docker compose config --quiet
+```
+
+Build and deploy the infrastructure:
+
+```bash
+sudo docker compose up -d --build
 ```
 
 Verify the deployment:
 
 ```bash
-sudo docker ps
+sudo docker compose ps
 ```
 
 ## Usage
@@ -88,53 +118,76 @@ sudo docker ps
 | / | Application homepage |
 | /health | Service health status |
 
-Verify application availability:
-
 ```bash
 curl http://127.0.0.1:8000
-```
-
-Verify service health:
-
-```bash
 curl http://127.0.0.1:8000/health
 ```
 
 ### Container Management
 
+Stop the infrastructure:
+
+```bash
+sudo docker compose stop
+```
+
+Start the infrastructure:
+
+```bash
+sudo docker compose start
+```
+
+Rebuild and update the infrastructure:
+
+```bash
+sudo docker compose up -d --build
+```
+
 View container logs:
 
 ```bash
-sudo docker logs inventory-app
+sudo docker compose logs --tail=50 app
 ```
 
-Stop the application:
+Monitor resource usage:
 
 ```bash
-sudo docker stop inventory-app
+sudo docker stats --no-stream
 ```
 
-Start the application:
+## Configuration
 
-```bash
-sudo docker start inventory-app
-```
+Local configuration is managed through the `.env` file.
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| IMAGE_TAG | 0.2.0 | Application image tag |
+| HOST_PORT | 8000 | Published application port |
+
+The `.env.example` file provides the default configuration.
+
+The local `.env` file is excluded from version control.
+Do not publish sensitive configuration values.
 
 ## Automated Testing
 
-The project includes 2 automated integration tests.
+The project includes 12 automated tests.
 
 | Test Category | Tests |
 |---------------|------:|
-| Application availability | 1 |
-| Health endpoint validation | 1 |
-| Total | 2 |
+| Application integration | 2 |
+| Infrastructure validation | 10 |
+| Total | 12 |
 
-Run the test suite with the container running:
+Run the test suite with the container running
+and reporting a healthy status:
 
 ```bash
-python3 -m unitttest discover -s tests -v
+python3 -m unittest discover -s tests -v
 ```
+
+The application test URL can be configured through
+the TEST_BASE_URL environment variable.
 
 ## Project Structure
 
@@ -144,9 +197,12 @@ docker-infrastructure-lab/
 │   ├── main.py
 │   └── requirements.txt
 ├── tests/
+│   ├── test_infrastructure.py
 │   └── test_service.py
 ├── .dockerignore
+├── .env.example
 ├── .gitignore
+├── compose.yaml
 ├── Dockerfile
 ├── LICENSE
 └── README.md
@@ -158,12 +214,17 @@ Docker Infrastructure Lab is designed as a practical
 infrastructure project rather than a production-ready
 enterprise platform.
 
-The application runs as a non-root user inside the
-container and is exposed only through a local port
-by default.
+Security measures include:
+
+- Non-root container execution.
+- Restricted port exposure.
+- Linux capability removal.
+- Privilege escalation restrictions.
+- Read-only root filesystem.
+- Container resource limits.
 
 The current version does not include authentication,
-database persistence or encrypted HTTP connections.
+database persistance or encrypted HTTP connections.
 
 ## Roadmap
 
@@ -172,14 +233,19 @@ database persistence or encrypted HTTP connections.
 - [x] Non-root container execution.
 - [x] Container health checks.
 - [x] Automatic restart policy.
-- [x] Automated integration tests.
-- [ ] Docker Compose deployment.
+- [x] Docker Compose deployment.
+- [x] Environment-based configuration.
+- [x] Custom Docker network.
+- [x] Container logging and log rotation.
+- [x] Resource limits.
+- [x] Basic container hardening.
+- [x] Automated tests.
 - [ ] PostgreSQL integration.
 - [ ] Persistent data storage.
 - [ ] Nginx reverse proxy.
 - [ ] Network segmentation.
-- [ ] Monitoring and logging.
-- [ ] Infrastructure hardening.
+- [ ] Infrastructure monitoring.
+- [ ] Advanced infrastructure hardening.
 - [ ] Backup and recovery.
 - [ ] Continuous integration.
 - [ ] Technical documentation.

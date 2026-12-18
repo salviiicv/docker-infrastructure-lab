@@ -1,10 +1,10 @@
+import os
 import json
 import unittest
 from urllib.request import urlopen
 
 
-BASE_URL = "http://127.0.0.1:8000"
-
+BASE_URL = os.getenv("TEST_BASE_URL", "http://127.0.0.1:8000")
 
 class TestService(unittest.TestCase):
 
