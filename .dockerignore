@@ -20,3 +20,5 @@ tests/
 README.md
 .vscode/
 .idea/
+
+secrets/

@@ -1,9 +1,9 @@
 # Docker Infrastructure Lab
 
-![Version](https://img.shields.io/badge/version-0.2.0-blue)
+![Version](https://img.shields.io/badge/version-0.3.0-blue)
 ![Language](https://img.shields.io/badge/language-Python-green)
 ![Platform](https://img.shields.io/badge/platform-Linux-orange)
-![Tests](https://img.shields.io/badge/tests-12-blue)
+![Tests](https://img.shields.io/badge/tests-32-blue)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 A containerized infrastructure lab focused on service
@@ -26,7 +26,18 @@ service availability and security-conscious design.
 
 - Python Flash web application.
 - Gunicorn WSGI server.
-- Application health endpoint.
+- Web-based IT equipment inventory.
+- Complete CRUD functionality.
+- IPv4 and IPv6 validation.
+- Database-aware health endpoint.
+
+### Database
+
+- PostgreSQL 17 integration.
+- Automated database initialization.
+- Persistent Docker volume.
+- Relational database schema.
+- Simulated inventory data.
 
 ### Container Management
 
@@ -36,12 +47,14 @@ service availability and security-conscious design.
 - Automatic restart policy.
 - Container health checks.
 - Environment-based configuration.
-- CPU, memory and process limits.
+- CPU and memory limits.
 
 ### Networking
 
 - Custom Docker bridge network.
-- Restricted port exposure.
+- Internal backend network.
+- Unpublished PostgreSQL port.
+- Restricted application port exposure.
 - Remote access through SSH tunneling.
 
 ### Security
@@ -49,29 +62,44 @@ service availability and security-conscious design.
 - Non-root container user.
 - Linux capability removal.
 - Privilege escalation restrictions.
-- Read-only root filesystem.
-- Temporary in-memory storage.
+- Read-only application filesystem.
+- Restricted database user.
+- Docker Compose Secrets.
+- Automated secret generation.
+- CSRF protection.
+- Parameterized SQL queries.
 
 ### Logging
 
 - HTTP access logging.
-- Container log management.
-- Automatic log rotation.
+- Application container log management.
+- Automatic application log rotation.
 
 ### Testing
 
 - Automated integration tests.
-- Application availability verification.
-- Service health verification.
+- Infrastructure configuration validation.
+- Database permission verification.
+- Input validation unit tests.
+
+## Screenshots
+
+### IT Equipment Inventory
+
+![Inventory Dashboard](docs/screenshots/inventory.png)
+
+The demonstration inventory uses simulated device data
+to avoid exposing private infrastructure information.
 
 ## Requirements
 
 - Linux operating system.
-- Git
+- Git.
 - Docker Engine.
 - Docker Compose v2.
 - Python 3 for automated testing.
 - Curl for service verification.
+- Bash.
 
 The project was developed on Debian 13
 
@@ -91,6 +119,15 @@ cp .env.example .env
 chmod 600 .env
 ```
 
+Generate the required secrets:
+
+```bash
+./scripts/generate_secrets.sh
+```
+
+The scripts generates random credentials without
+overwriting existing secret files.
+
 Validate the configuration:
 
 ```bash
@@ -100,7 +137,7 @@ sudo docker compose config --quiet
 Build and deploy the infrastructure:
 
 ```bash
-sudo docker compose up -d --build
+sudo docker compose up -d --build --wait
 ```
 
 Verify the deployment:
@@ -111,17 +148,34 @@ sudo docker compose ps
 
 ## Usage
 
+Access the inventory through:
+
+```text
+http://127.0.0.1:8000
+```
+
+The application supports device registration, inspection,
+modification and deletion through a web interface.
+
 ### Application Endpoints
 
-| Endpoint | Description |
-|----------|-------------|
-| / | Application homepage |
-| /health | Service health status |
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | / | Inventory homepage |
+| GET | /health | Application and database health |
+| GET, POST | /devices/new | Device registration |
+| GET, POST | /devices/<id>/edit | Device modification |
+| GET | /devices/<id>/confirm-delete | Deletion confirmation |
+| POST | /devices/<id>/delete | Delete deletion |
+
+Verify service health:
 
 ```bash
-curl http://127.0.0.1:8000
-curl http://127.0.0.1:8000/health
+curl -i http://127.0.0.1:8000/health
 ```
+
+The health endpoint returns HTTP 200 when PostgreSQL
+is reachable and HTTP 503 with it is unavailable.
 
 ### Container Management
 
@@ -140,13 +194,13 @@ sudo docker compose start
 Rebuild and update the infrastructure:
 
 ```bash
-sudo docker compose up -d --build
+sudo docker compose up -d --build --wait
 ```
 
 View container logs:
 
 ```bash
-sudo docker compose logs --tail=50 app
+sudo docker compose logs --tail=50 app db
 ```
 
 Monitor resource usage:
@@ -154,6 +208,27 @@ Monitor resource usage:
 ```bash
 sudo docker stats --no-stream
 ```
+
+### Data Persistance
+
+PostgreSQL stores its data in the persistent
+Docker volume named `postgres_data` within Compose.
+
+Recreate the infrastructure while preserving data:
+
+```bash
+sudo docker compose down
+sudo docker compose up -d --wait
+```
+
+Do not use the `--volumes` option when removing the
+infrastructure unless permanent data deletion is intended.
+
+Databae initilitation scripts are executed only
+when the database data directory is empty.
+
+The initial inventory contains simulated device data
+for demonstration purposes.
 
 ## Configuration
 
@@ -163,23 +238,46 @@ Local configuration is managed through the `.env` file.
 |-----------|---------|-------------|
 | IMAGE_TAG | 0.2.0 | Application image tag |
 | HOST_PORT | 8000 | Published application port |
+| POSTGRES_DB | inventory | Database name |
+| POSTGRES_USER | inventory_admin | Initial database administrator |
 
 The `.env.example` file provides the default configuration.
 
-The local `.env` file is excluded from version control.
-Do not publish sensitive configuration values.
+PostgreSQL initialization settings are applied when
+the database volume is created for the first time.
+
+### Secrets Managements
+
+The projects uses Docker Composer Secrets to provide
+credentials to the required services.
+
+Secret files:
+
+- `secrets/postgres_admin_password.txt`
+- `secrets/postgres_app_password.txt`
+- `secrets/flask_secret_key.txt`
+
+Secrets are stored locally in a protected directory
+and excluded from Git and Docker build contexts.
+
+Local secret files are not encrypted at rest.
+
+Do not publish or regenerate existing database
+credentials without a proper password rotation process.
 
 ## Automated Testing
 
-The project includes 12 automated tests.
+The project includes 32 automated tests.
 
 | Test Category | Tests |
 |---------------|------:|
-| Application integration | 2 |
+| Application integration | 5 |
 | Infrastructure validation | 10 |
-| Total | 12 |
+| Database configuration and permissions | 9 |
+| Input validation | 8 |
+| Total | 32 |
 
-Run the test suite with the container running
+Run the test suite with both services running
 and reporting a healthy status:
 
 ```bash
@@ -189,16 +287,44 @@ python3 -m unittest discover -s tests -v
 The application test URL can be configured through
 the TEST_BASE_URL environment variable.
 
+Tests do not modify existing inventory records.
+
+Run static analysis on the secret generation scripts:
+
+```bash
+shellcheck scripts/generate_secrets.sh
+```
+
 ## Project Structure
 
 ```text
 docker-infrastructure-lab/
 ├── app/
+│   ├── static/
+│   │   └── style.css
+│   ├── templates/
+│   │   ├── confirm_delete.html
+│   │   ├── device_form.html
+│   │   └── index.html
+│   ├── database.py
 │   ├── main.py
-│   └── requirements.txt
+│   ├── requirements.txt
+│   └── validation.py
+├── database/
+│   └── init/
+│       ├── 01-schema.sql
+│       ├── 02-permissions.sql
+│       └── 03-demo-data.sql
+├── docs/
+│   └── screenshots/
+│       └── inventory.png
+├── scripts/
+│   └── generate_secrets.sh
 ├── tests/
+│   ├── test_database.py
 │   ├── test_infrastructure.py
-│   └── test_service.py
+│   ├── test_service.py
+│   └── test_validation.py
 ├── .dockerignore
 ├── .env.example
 ├── .gitignore
@@ -216,15 +342,29 @@ enterprise platform.
 
 Security measures include:
 
-- Non-root container execution.
-- Restricted port exposure.
+- Non-root application container execution.
 - Linux capability removal.
 - Privilege escalation restrictions.
-- Read-only root filesystem.
+- Read-only application filesystem.
 - Container resource limits.
+- Internal database network.
+- Restricted PostgreSQL user permissions.
+- Unpublished database port.
+- Docker Compose Secrets.
+- CSRF protection.
+- Parameterized SQL queries.
+- Server-side input validation.
 
-The current version does not include authentication,
-database persistance or encrypted HTTP connections.
+The current version does not include user
+authentication or HTTPS.
+
+The application should remain accessible only
+within a trusted laboratory environment.
+
+CSRF protection does not replace authentication
+or authorization.
+
+Persistent storage does not replace database backups.
 
 ## Roadmap
 
@@ -239,11 +379,14 @@ database persistance or encrypted HTTP connections.
 - [x] Container logging and log rotation.
 - [x] Resource limits.
 - [x] Basic container hardening.
-- [x] Automated tests.
-- [ ] PostgreSQL integration.
-- [ ] Persistent data storage.
+- [x] PostgreSQL integration.
+- [x] Persistent data storage.
+- [x] Complete inventory CRUD.
+- [x] Database permission management.
+- [x] Docker Compose Secrets.
+- [x] Automated testing.
 - [ ] Nginx reverse proxy.
-- [ ] Network segmentation.
+- [ ] Full network segmentation.
 - [ ] Infrastructure monitoring.
 - [ ] Advanced infrastructure hardening.
 - [ ] Backup and recovery.

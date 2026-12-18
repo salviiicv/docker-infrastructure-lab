@@ -12,7 +12,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 RUN groupadd --system app && \
 	useradd --system --gid app app
 
-COPY app/main.py .
+COPY app/main.py app/database.py app/validation.py ./
+COPY app/templates/ ./templates/
+COPY app/static/ ./static/
+
 
 USER app
 

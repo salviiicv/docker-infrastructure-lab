@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>IT Equipment Inventory</title>
+	<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+	<main class="container">
+		<header class="page-header inventory-header">
+			<div>
+				<h1>IT Equipment Inventory</h1>
+				<p>{{ devices|length }} devices registered</p>
+			</div>
+
+			<a class="button" href="{{ url_for('add_device') }}">
+				Add Device
+			</a>
+		</header>
+
+		<div class="table-wrapper">
+			<table>
+				<thead>
+					<tr>
+						<th>Hostname</th>
+						<th>IP Address</th>
+						<th>Type</th>
+						<th>Operating System</th>
+						<th>Location</th>
+						<th>Status</th>
+						<th>Actions</th>
+					</tr>
+				</thead>
+				<tbody>
+					{% for device in devices %}
+					<tr>
+						<td>{{ device.hostname }}</td>
+						<td>{{ device.ip_address }}</td>
+						<td>{{ device.device_type|capitalize }}</td>
+						<td>{{ device.operating_system }}</td>
+						<td>{{ device.location }}</td>
+						<td>
+							<span class="status status-{{ device.status }}">
+								{{ device.status|capitalize }}
+							</span>
+						</td>
+						<td class="actions">
+							<a class="action-link" href="{{ url_for('edit_device', device_id=device.id) }}">
+								Edit
+							</a>
+							<a class="action-link delete-link" href="{{ url_for('confirm_delete', device_id=device.id) }}">
+								Delete
+							</a>
+						</td>
+					</tr>
+					{% else %}
+					<tr>
+						<td colspan="7">No devices registered.</td>
+					</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		</div>
+	</main>
+</body>
+</html>
