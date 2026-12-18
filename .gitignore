@@ -1,0 +1,23 @@
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Logs
+*.log
+
+# Local data and backups
+/data/
+/backups/
+
+# IDE and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
