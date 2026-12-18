@@ -1,19 +1,7 @@
 import json
 import subprocess
 import unittest
-
-def inspect_service(service):
-	container_id = subprocess.check_output(
-		["sudo", "docker", "compose", "ps", "-q", service],
-		text=True
-	).strip()
-
-	output = subprocess.check_output(
-		["sudo", "docker", "inspect", container_id],
-		text=True
-	)
-
-	return json.loads(output)[0]
+from docker_helpers import inspect_service
 
 def query_as_app(sql):
 	code = (

@@ -1,22 +1,12 @@
-import json
 import subprocess
 import unittest
+from docker_helpers import inspect_service
 
 class TestInfrastructure(unittest.TestCase):
 
 	@classmethod
 	def setUpClass(cls):
-		container_id = subprocess.check_output(
-			["sudo", "docker", "compose", "ps", "-q", "app"],
-			text=True
-		).strip()
-
-		output = subprocess.check_output(
-			["sudo", "docker", "inspect", container_id],
-			text=True
-		)
-
-		container = json.loads(output)[0]
+		container = inspect_service("app")
 		cls.config = container["Config"]
 		cls.host = container["HostConfig"]
 		cls.state = container["State"]

@@ -1,9 +1,9 @@
 # Docker Infrastructure Lab
 
-![Version](https://img.shields.io/badge/version-0.3.0-blue)
+![Version](https://img.shields.io/badge/version-0.4.0-blue)
 ![Language](https://img.shields.io/badge/language-Python-green)
 ![Platform](https://img.shields.io/badge/platform-Linux-orange)
-![Tests](https://img.shields.io/badge/tests-32-blue)
+![Tests](https://img.shields.io/badge/tests-48-blue)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 A containerized infrastructure lab focused on service
@@ -19,6 +19,32 @@ using containerization technologies.
 
 The project focuses on automation, maintainability,
 service availability and security-conscious design.
+
+## Architecture
+
+```mermaid
+flowchart TD
+	Client["Client / SSH tunnel"]
+
+	subgraph	Docker["Docker Compose"]
+		Nginx["Nginx - TCP 8080"]
+		App["Flask + Gunicorn - TCP 8000"]
+		DB["PostgreSQL 17 - TCP 5432"]
+		Volume[("postgres_data")]
+
+		Nginx -->|frontend| App
+		App --> |backend - internal| DB
+		DB --> Volume
+	end
+
+	Client -->|127.0.0.1:8000| Nginx
+```
+
+Only Nginx publishes a port on the host.
+
+The application communicates with Nginx through
+the frontend network and PostgreSQL through
+the internal backend network.
 
 ## Features
 
@@ -53,16 +79,27 @@ service availability and security-conscious design.
 
 - Custom Docker bridge network.
 - Internal backend network.
-- Unpublished PostgreSQL port.
-- Restricted application port exposure.
+- Frontend and backend network segmentation.
+- Unpublished application and database ports.
+- Restricted reverse proxy port exposure.
 - Remote access through SSH tunneling.
+
+### Reverse Proxy
+
+- Unprivileged Nginx container.
+- Centralized HTTP traffic management.
+- Dynamic Docker DNS resolution.
+- Independent proxy health endpoint.
+- HTTP security headers.
+- Request body size limits.
+- Request rate limiting.
 
 ### Security
 
-- Non-root container user.
+- Non-root application and proxy containers.
 - Linux capability removal.
 - Privilege escalation restrictions.
-- Read-only application filesystem.
+- Read-only application and proxy filesystems.
 - Restricted database user.
 - Docker Compose Secrets.
 - Automated secret generation.
@@ -74,6 +111,8 @@ service availability and security-conscious design.
 - HTTP access logging.
 - Application container log management.
 - Automatic application log rotation.
+- Nginx access and error logging.
+- Automatic reverse proxy log rotation.
 
 ### Testing
 
@@ -81,6 +120,9 @@ service availability and security-conscious design.
 - Infrastructure configuration validation.
 - Database permission verification.
 - Input validation unit tests.
+- Reverse proxy configuration validation.
+- Network segmentation verification.
+- HTTP security header validation.
 
 ## Screenshots
 
@@ -161,12 +203,13 @@ modification and deletion through a web interface.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | / | Inventory homepage |
-| GET | /health | Application and database health |
-| GET, POST | /devices/new | Device registration |
-| GET, POST | /devices/<id>/edit | Device modification |
-| GET | /devices/<id>/confirm-delete | Deletion confirmation |
-| POST | /devices/<id>/delete | Delete deletion |
+| GET | `/` | Inventory homepage |
+| GET | `/health` | Application and database health |
+| GET | `/nginx-health` | Reverse proxy health |
+| GET, POST | `/devices/new` | Device registration |
+| GET, POST | `/devices/<id>/edit` | Device modification |
+| GET | `/devices/<id>/confirm-delete` | Deletion confirmation |
+| POST | `/devices/<id>/delete` | Delete deletion |
 
 Verify service health:
 
@@ -176,6 +219,12 @@ curl -i http://127.0.0.1:8000/health
 
 The health endpoint returns HTTP 200 when PostgreSQL
 is reachable and HTTP 503 with it is unavailable.
+
+Verify reverse proxy availability:
+
+```bash
+curl http://127.0.0.1:8000/nginx-health
+```
 
 ### Container Management
 
@@ -200,7 +249,7 @@ sudo docker compose up -d --build --wait
 View container logs:
 
 ```bash
-sudo docker compose logs --tail=50 app db
+sudo docker compose logs --tail=50 nginx app db
 ```
 
 Monitor resource usage:
@@ -236,8 +285,8 @@ Local configuration is managed through the `.env` file.
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| IMAGE_TAG | 0.2.0 | Application image tag |
-| HOST_PORT | 8000 | Published application port |
+| IMAGE_TAG | 0.4.0 | Application image tag |
+| HOST_PORT | 8000 | Published reverse proxy port |
 | POSTGRES_DB | inventory | Database name |
 | POSTGRES_USER | inventory_admin | Initial database administrator |
 
@@ -245,6 +294,26 @@ The `.env.example` file provides the default configuration.
 
 PostgreSQL initialization settings are applied when
 the database volume is created for the first time.
+
+### Reverse Proxy Configuration
+
+Nginx configuration is stored in:
+
+`nginx/conf.d/default.conf`
+
+| Parameter | Value |
+|-----------|-------|
+| Internal listening port | 8080 |
+| Upstream service | app:8000 |
+| DNS resolver | 127.0.0.11 |
+| Maximum request body | 32 KiB |
+| Request rate limit | 10 requests/second per IP |
+| Request burst | 20 |
+| Upstream connection timeout | 3 seconds |
+| Upstream read timeout | 30 seconds |
+
+Nginx provides centralized HTTP traffic management,
+security headers and request filtering.
 
 ### Secrets Managements
 
@@ -267,7 +336,7 @@ credentials without a proper password rotation process.
 
 ## Automated Testing
 
-The project includes 32 automated tests.
+The project includes 48 automated tests.
 
 | Test Category | Tests |
 |---------------|------:|
@@ -275,9 +344,11 @@ The project includes 32 automated tests.
 | Infrastructure validation | 10 |
 | Database configuration and permissions | 9 |
 | Input validation | 8 |
-| Total | 32 |
+| Reverse proxy and network segmentation | 11 |
+| HTTP security | 5 |
+| Total | 48 |
 
-Run the test suite with both services running
+Run the test suite with all three services running
 and reporting a healthy status:
 
 ```bash
@@ -294,6 +365,12 @@ Run static analysis on the secret generation scripts:
 ```bash
 shellcheck scripts/generate_secrets.sh
 ```
+
+Additional manual validation includes:
+
+- Database and application failure recovery.
+- Persistent data verification.
+- HTTP request rate limiting.
 
 ## Project Structure
 
@@ -318,11 +395,17 @@ docker-infrastructure-lab/
 ├── docs/
 │   └── screenshots/
 │       └── inventory.png
+├── nginx/
+│   └── conf.d/
+│       └── default.conf
 ├── scripts/
 │   └── generate_secrets.sh
 ├── tests/
+│   ├── docker_helpers.py
 │   ├── test_database.py
+│   ├── test_http_security.py
 │   ├── test_infrastructure.py
+│   ├── test_proxy.py
 │   ├── test_service.py
 │   └── test_validation.py
 ├── .dockerignore
@@ -342,10 +425,10 @@ enterprise platform.
 
 Security measures include:
 
-- Non-root application container execution.
+- Non-root application and proxy container execution.
 - Linux capability removal.
 - Privilege escalation restrictions.
-- Read-only application filesystem.
+- Read-only application and proxy filesystem.
 - Container resource limits.
 - Internal database network.
 - Restricted PostgreSQL user permissions.
@@ -354,6 +437,12 @@ Security measures include:
 - CSRF protection.
 - Parameterized SQL queries.
 - Server-side input validation.
+- Frontend and backend network segmentation.
+- Reverse proxy as the only published service.
+- HTTP security headers.
+- Content Security Policy.
+- HTTP request body size limits.
+- Request rate limiting.
 
 The current version does not include user
 authentication or HTTPS.
@@ -365,6 +454,12 @@ CSRF protection does not replace authentication
 or authorization.
 
 Persistent storage does not replace database backups.
+
+Request rate limiting is based on the client IP
+observed by Nginx.
+
+Multiple clients behind a shared gateway or SSH
+tunnel may share the same request limit.
 
 ## Roadmap
 
@@ -385,8 +480,10 @@ Persistent storage does not replace database backups.
 - [x] Database permission management.
 - [x] Docker Compose Secrets.
 - [x] Automated testing.
-- [ ] Nginx reverse proxy.
-- [ ] Full network segmentation.
+- [x] Nginx reverse proxy.
+- [x] Full network segmentation.
+- [x] HTTP security headers.
+- [x] Request size and rate limiting.
 - [ ] Infrastructure monitoring.
 - [ ] Advanced infrastructure hardening.
 - [ ] Backup and recovery.
