@@ -9,7 +9,7 @@ umask 077
 mkdir -p secrets
 chmod 700 secrets
 
-for name in postgres_admin_password postgres_app_password flask_secret_key; do
+for name in postgres_admin_password postgres_app_password flask_secret_key grafana_admin_password; do
 	file="secrets/${name}.txt"
 
 	if [[ -e "$file" || -L "$file" ]]; then
