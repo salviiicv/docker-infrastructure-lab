@@ -1,10 +1,11 @@
 # Docker Infrastructure Lab
 
-![Version](https://img.shields.io/badge/version-0.6.0-blue)
+![Version](https://img.shields.io/badge/version-1.0.0-blue)
 ![Language](https://img.shields.io/badge/language-Python-green)
 ![Platform](https://img.shields.io/badge/platform-Linux-orange)
 ![Tests](https://img.shields.io/badge/tests-85-blue)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
+[![CI](https://github.com/salviiicv/docker-infrastructure-lab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/salviiicv/docker-infrastructure-lab/actions/workflows/ci.yml)
 
 A containerized infrastructure lab focused on service
 deployment, networking, security, monitoring,
@@ -218,6 +219,10 @@ to avoid exposing private infrastructure information.
 ### Infrastructure Monitoring
 
 ![Grafana Dashboard](docs/screenshots/grafana-dashboard.png)
+
+### Continuous Integration
+
+![GitHub Actions](docs/screenshots/github-actions.png)
 
 The dashboard displays service availability, HTTP status
 codes, probe duration and historical availability.
@@ -507,7 +512,7 @@ Local configuration is managed through the `.env` file.
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| IMAGE_TAG | 0.6.0 | Application image tag |
+| IMAGE_TAG | 1.0.0 | Application image tag |
 | HOST_PORT | 8000 | Published HTTPS reverse proxy port |
 | POSTGRES_DB | inventory | Database name |
 | POSTGRES_USER | inventory_admin | Initial database administrator |
@@ -663,10 +668,33 @@ Additional manual validation includes:
 - Backup integrity and restoration verification.
 - Expired backup cleanup.
 
+## Continuous Integration
+
+GitHub Actions automatically validates the project
+on pushes and pull requests targeting the main branch.
+
+The CI pipeline includes:
+
+- Dependency installation.
+- Bash syntax and ShellCheck validation.
+- Python syntax validation.
+- Configuration validation.
+- Temporary credential and certificate generation.
+- Docker Compose infrastructure deployment.
+- Service health and monitoring verification.
+- Execution of 85 automated tests.
+- Automated environment cleanup.
+
+Each execution uses an independent test environment
+without accessing private laboratory data.
+
 ## Project Structure
 
 ```text
 docker-infrastructure-lab/
+├── .github/
+│   └── workflows/
+│       └── ci.yml
 ├── app/
 │   ├── static/
 │   │   └── style.css
@@ -686,9 +714,11 @@ docker-infrastructure-lab/
 │       └── 03-demo-data.sql
 ├── docs/
 │   ├── screenshots/
+│   │   ├── github-actions.png
 │   │   ├── grafana-dashboard.png
 │   │   ├── inventory.png
 │   │   └── login.png
+│   ├── technical-documentation.md
 │   └── tls-setup.md
 ├── monitoring/
 │   ├── blackbox/
@@ -713,6 +743,7 @@ docker-infrastructure-lab/
 │   ├── backup_retention.sh
 │   ├── generate_inventory_credentials.py
 │   ├── generate_secrets.sh
+│   ├── prepare_ci.sh
 │   └── verify_backup.sh
 ├── tests/
 │   ├── docker_helpers.py
@@ -736,6 +767,15 @@ docker-infrastructure-lab/
 ├── LICENSE
 └── README.md
 ```
+
+## Technical Documentation
+
+For more information about the infrastructure architecture,
+execution flow, security design, monitoring, recovery
+procedures and testing strategy, see:
+
+- [Technical Documentation](docs/technical-documentation.md)
+- [TLS Setup Guide](docs/tls-setup.md)
 
 ## Security and Limitations
 
@@ -838,8 +878,12 @@ Automated alert notifications are not yet implemented.
 - [x] Backup integrity validation and retention.
 - [x] HTTPS and TLS certificate management.
 - [x] Operator authenticatoin and session security.
-- [ ] Continuous integration.
-- [ ] Technical documentation.
+- [x] Continuous integration.
+- [x] Technical documentation.
+- [ ] Scheduled backups and off-siite storage.
+- [ ] Multi-user authentication and role management.
+- [ ] Automated monitoring alerts.
+- [ ] Automated certificate renewal.
 
 ## Author
 
