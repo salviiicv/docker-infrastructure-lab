@@ -1,0 +1,86 @@
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck openssl util-linux python3-werkzeug
+          sudo docker version
+          sudo docker compose version
+
+      - name: Validate Bash scripts
+        run: |
+          for script in scripts/*.sh; do
+            bash -n "$script"
+          done
+          shellcheck scripts/*.sh
+
+      - name: Validate Python syntax
+        run: |
+          python3 -m compileall -q app scripts tests
+
+      - name: Validate Grafana dashboard
+        run: |
+          python3 -m json.tool monitoring/grafana/dashboards/infrastructure.json > /dev/null
+
+      - name: Prepare temporary CI environment
+        run: |
+          PATH="/usr/bin:$PATH" ./scripts/prepare_ci.sh
+
+      - name: Validate Docker Compose configuration
+        run: |
+          sudo docker compose config --quiet
+
+      - name: Validate Prometheus configuration
+        run: |
+          sudo docker compose run --rm --no-deps --entrypoint promtool prometheus check config /etc/prometheus/prometheus.yml
+
+      - name: Validate Nginx configuration
+        run: |
+          sudo docker compose run --rm --no-deps --entrypoint nginx nginx -t
+
+      - name: Deploy infrastructure
+        run: |
+          sudo docker compose up -d --build --wait --wait-timeout 180
+          sudo docker compose ps
+
+      - name: Wait for monitoring metrics
+        run: |
+          for attempt in {1..24}; do
+            output=$(sudo docker compose exec -T prometheus promtool query instant \
+              http://127.0.0.1:9090 'probe_success{job="http_probe"} == 1')
+
+            if [[ $(grep -c '=> 1 @' <<< "$output") -eq 3 ]]; then
+              echo "All monitoring targets are available."
+              exit 0
+            fi
+
+            echo "Waiting for metrics: attempt $attempt"
+            sleep 5
+          done
+
+          echo "Monitoring targets did not become available."
+          exit 1
+
+      - name: Run automated tests
+        run: |
+          /usr/bin/python3 -m unittest discover -s tests -v
+
+      - name: Show container status on failure
+        if: failure()
+        run: |
+          sudo docker compose ps -a
+          sudo docker compose logs --tail=50 nginx app blackbox prometheus
+
+      - name: Cleanup test infrastructure
+        if: always()
+        run: |
+          sudo docker compose down --volumes --remove-orphans
