@@ -25,11 +25,16 @@ scrape_configs:
         labels:
           service: application_database
 
-      - targets: ["http://nginx:8080/health"]
+      - targets: ["https://nginx:8443/health"]
         labels:
           service: end_to_end
+          probe_module: https_health
 
     relabel_configs:
+      - source_labels: [probe_module]
+        regex: (.+)
+        target_label: __param_module
+
       - source_labels: [__address__]
         target_label: __param_target
 

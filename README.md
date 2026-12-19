@@ -1,13 +1,14 @@
 # Docker Infrastructure Lab
 
-![Version](https://img.shields.io/badge/version-0.5.0-blue)
+![Version](https://img.shields.io/badge/version-0.6.0-blue)
 ![Language](https://img.shields.io/badge/language-Python-green)
 ![Platform](https://img.shields.io/badge/platform-Linux-orange)
-![Tests](https://img.shields.io/badge/tests-59-blue)
+![Tests](https://img.shields.io/badge/tests-85-blue)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 A containerized infrastructure lab focused on service
-deployment, networking, security, monitoring and automation.
+deployment, networking, security, monitoring,
+backup and recovery.
 
 Developed with Docker, Python and Flask, with Prometheus
 and Grafana for infrastructure monitoring.
@@ -28,7 +29,7 @@ flowchart TD
 	Client["Client / SSH tunnel"]
 
 	subgraph Docker["Docker Compose"]
-		Nginx["Nginx - TCP 8080"]
+		Nginx["Nginx - TCP 8080 / 8443"]
 		App["Flask + Gunicorn - TCP 8000"]
 		DB["PostgreSQL 17 - TCP 5432"]
 		Blackbox["Blackbox Exporter - TCP 9115"]
@@ -46,15 +47,25 @@ flowchart TD
 		Grafana -->|monitoring| Prometheus
 		Prometheus -->|monitoring| Blackbox
 		Blackbox -->|frontend| Nginx
-		Blackbox -->|frontend| App
+		Blackbox -->|frontend HTTP and HTTPS| Nginx
 
 		Prometheus --> PromData
 		Grafana --> GrafanaData
 	end
 
-	Client -->|127.0.0.1:8000| Nginx
-	Client -->|127.0.0.1:3000| Grafana
+	Client -->|HTTPS 127.0.0.1:8000| Nginx
+	Client -->|HTTP 127.0.0.1:3000| Grafana
 ```
+
+External inventory access uses HTTPS through Nginx.
+
+Port 8443 handles encrypted application traffic.
+Port 8080 provides internal reverse proxy health checks.
+
+TLS is terminated at Nginx. Communication between
+Nginx and the application remains internal HTTP.
+
+Grafana retains independent loopback-only HTTP access.
 
 Only Nginx and Grafana publish ports on the host.
 Both are restricted to the loopback interface.
@@ -126,6 +137,13 @@ networks to perform HTTP health checks.
 - Automated secret generation.
 - CSRF protection.
 - Parameterized SQL queries.
+- HTTPS with TLS 1.2 and TLS 1.3.
+- Private certificate authority.
+- Password hashing using scrypt.
+- Operator authentication.
+- Secure session cookies.
+- Login request rate limiting.
+- Read-only monitoring container filesystems.
 
 ### Logging
 
@@ -148,6 +166,21 @@ networks to perform HTTP health checks.
 - Persistent monitoring data storage.
 - Configurable metrics retention.
 - Dedicated monitoring network.
+- TLS certificate validation.
+- TLS certificate expiration monitoring.
+- Monitoring container log rotation.
+
+### Backup and Recovery
+
+- Automated PostgreSQL logical backups.
+- PostgreSQL custom-format archives.
+- SHA-256 integrity verification.
+- Restricted backup file permissions.
+- Restoration into temporary databases.
+- Restored inventory data validation.
+- Configurable backup retention.
+- Backup cleanup preview.
+- Concurrent backup operation protection.
 
 ### Testing
 
@@ -161,8 +194,19 @@ networks to perform HTTP health checks.
 - Monitoring infrastructure validation.
 - Prometheus metrics verification.
 - Grafana provisioning validation.
+- Backup and restoration tests.
+- Backup retention tests.
+- TLS certificate validation tests.
+- Authentication and session security tests.
 
 ## Screenshots
+
+### Inventory Authentication
+
+![Inventory Login](docs/screenshots/login.png)
+
+The inventory requires operator authentication
+before access to device information and management.
 
 ### IT Equipment Inventory
 
@@ -181,6 +225,9 @@ codes, probe duration and historical availability.
 Service interruption and recovery were manually validated
 within the laboratory environment.
 
+The dashboard also displays the remaining validity
+period of the TLS certificate.
+
 ## Requirements
 
 - Linux operating system.
@@ -190,8 +237,18 @@ within the laboratory environment.
 - Python 3 for automated testing.
 - Curl for service verification.
 - Bash.
+- OpenSSL.
+- util-linux, including flock.
+- GNU Coreutils.
+- Werkzeug for local credential generation.
 
 The project was developed on Debian 13
+
+Additional host dependencies on Debian:
+
+```bash
+sudo apt install -y openssl util-linux python3-werkzeug
+```
 
 ## Installation
 
@@ -218,6 +275,29 @@ Generate the required secrets:
 The script generates random credentials without
 overwriting existing secret files.
 
+Generate the inventory operator credentials:
+
+```bash
+./scripts/generate_inventory_credentials.py
+```
+
+Choose a strong password when prompted.
+Only its generated password hash is stored.
+
+Generate the local certificate authority and HTTPS
+server certificate by following the
+[TLS Setup Guide](docs/tls-setup.md)
+
+The TLS files must exist before deploying
+the infrastructure.
+
+Prepare the local backup directory:
+
+```bash
+mkdir -p backups
+chmod 700 backups
+```
+
 Validate the configuration:
 
 ```bash
@@ -241,8 +321,23 @@ sudo docker compose ps
 Access the inventory through:
 
 ```text
-http://127.0.0.1:8000
+https://127.0.0.1:8000
 ```
+
+The inventoy requires operator authentication.
+
+The default username is `inventory_operator`.
+Use the password selected during credential generation.
+
+Remote access can be established through a SSH tunnel:
+
+```bash
+ssh -N -L 127.0.0.1:8080:127.0.0.1:8000 user@server
+```
+
+Access the application through `https://localhost:8080`.
+
+The client must trust the laboratory CA certificate.
 
 The application supports device registration, inspection,
 modification and deletion through a web interface.
@@ -258,11 +353,12 @@ modification and deletion through a web interface.
 | GET, POST | `/devices/<id>/edit` | Device modification |
 | GET | `/devices/<id>/confirm-delete` | Deletion confirmation |
 | POST | `/devices/<id>/delete` | Device deletion |
-
+| GET, POST | `/login` | Operator authentication |
+| POST | `/logout` | Session termination |
 Verify service health:
 
 ```bash
-curl -i http://127.0.0.1:8000/health
+curl -i --cacert certs/ca.crt https://127.0.0.1:8000/health
 ```
 
 The health endpoint returns HTTP 200 when PostgreSQL
@@ -271,7 +367,7 @@ is reachable and HTTP 503 when it is unavailable.
 Verify reverse proxy availability:
 
 ```bash
-curl http://127.0.0.1:8000/nginx-health
+curl --cacert certs/ca.crt https://127.0.0.1:8000/nginx-health
 ```
 
 ### Infrastructure Monitoring
@@ -358,19 +454,66 @@ when the database data directory is empty.
 The initial inventory contains simulated device data
 for demonstration purposes.
 
+### Backup and Recovery
+
+Create a PostgreSQL backup:
+
+```bash
+./scripts/backup_database.sh
+```
+
+Backups and their SHA-256 checksums are stored in:
+
+`backups/`
+
+Verify and restore a backup into a temporary database:
+
+```bash
+./scripts/verify_backup.sh BACKUP_FILENAME.dump
+```
+
+Replace the example filename with an existing
+automatically generated backup.
+
+The verification procedure does not overwrite the
+original inventory database.
+
+Preview expired backups:
+
+```
+./scripts/backup_retention.sh --preview
+```
+
+Remove expired backups after reviewing the preview:
+
+```bash
+./scripts/backup_retention.sh --cleanup
+```
+
+The default retention period is 30 days.
+
+Preview an alternative retention period:
+
+```bash
+BACKUP_RETENTION_DAYS=60 ./scripts/backup_retention.sh --preview
+```
+
+Retention preserves the most recent checksum-valid
+backup and skips incomplete or invalid files.
+
 ## Configuration
 
 Local configuration is managed through the `.env` file.
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| IMAGE_TAG | 0.5.0 | Application image tag |
-| HOST_PORT | 8000 | Published reverse proxy port |
+| IMAGE_TAG | 0.6.0 | Application image tag |
+| HOST_PORT | 8000 | Published HTTPS reverse proxy port |
 | POSTGRES_DB | inventory | Database name |
 | POSTGRES_USER | inventory_admin | Initial database administrator |
 | GRAFANA_PORT | 3000 | Published Grafana port |
 | GRAFANA_ADMIN_USER | lab_admin | Initial Grafana administrator |
-
+| INVENTORY_USERNAME | inventory_operator | Inventory operator username
 The `.env.example` file provides the default configuration.
 
 PostgreSQL initialization settings are applied when
@@ -384,10 +527,14 @@ Nginx configuration is stored in:
 
 | Parameter | Value |
 |-----------|-------|
-| Internal listening port | 8080 |
+| Internal HTTP listening port | 8080 |
+| Internal HTTPS port | 8443 |
 | Upstream service | app:8000 |
 | DNS resolver | 127.0.0.11 |
 | Maximum request body | 32 KiB |
+| TLS protocols | TLS 1.2 and TLS 1.3 |
+| Login request rate | 12 requests/minute per IP |
+| Login request burst | 10 |
 | Request rate limit | 10 requests/second per IP |
 | Request burst | 20 |
 | Upstream connection timeout | 3 seconds |
@@ -438,6 +585,7 @@ Secret files:
 - `secrets/postgres_app_password.txt`
 - `secrets/flask_secret_key.txt`
 - `secrets/grafana_admin_password.txt`
+- `secrets/inventory_password_hash.txt`
 
 Secrets are stored locally in a protected directory
 and excluded from Git and Docker build contexts.
@@ -459,18 +607,39 @@ The project includes 59 automated tests.
 | Input validation | 8 |
 | Reverse proxy and network segmentation | 11 |
 | HTTP security | 5 |
-| Monitoring infrastructure | 11 |
-| Total | 59 |
+| Monitoring infrastructure | 15 |
+| Backup and restoration | 5 |
+| Backup retention | 6 |
+| TLS security | 5 |
+| Authentication | 6 |
+| Total | 85 |
 
 Run the test suite with all six services running
 and reporting a healthy status:
 
+Provide the inventory password temporarily:
+
 ```bash
+read -rsp "Inventory password: " TEST_INVENTORY_PASSWORD
+echo
+export TEST_INVENTORY_PASSWORD
+
 python3 -m unittest discover -s tests -v
+
+unset TEST_INVENTORY_PASSWORD
 ```
 
 The application test URL can be configured through
-the TEST_BASE_URL environment variable.
+the `TEST_BASE_URL` environment variable.
+
+For a custom operator username set
+`TEST_INVENTORY_USERNAME` before running the tests.
+
+Run Bash static analysis:
+
+```bash
+shellcheck scripts/*.sh
+```
 
 Tests do not modify existing inventory records.
 
@@ -489,6 +658,10 @@ Additional manual validation includes:
 - Database failure detection and recovery.
 - Reverse proxy failure detection and recovery.
 - Historical availability verification.
+- TLS certificate trust verification.
+- Login request rate limiting.
+- Backup integrity and restoration verification.
+- Expired backup cleanup.
 
 ## Project Structure
 
@@ -500,7 +673,8 @@ docker-infrastructure-lab/
 │   ├── templates/
 │   │   ├── confirm_delete.html
 │   │   ├── device_form.html
-│   │   └── index.html
+│   │   ├── index.html
+│   │   └── login.html
 │   ├── database.py
 │   ├── main.py
 │   ├── requirements.txt
@@ -511,9 +685,11 @@ docker-infrastructure-lab/
 │       ├── 02-permissions.sql
 │       └── 03-demo-data.sql
 ├── docs/
-│   └── screenshots/
-│       ├── grafana-dashboard.png
-│       └── inventory.png
+│   ├── screenshots/
+│   │   ├── grafana-dashboard.png
+│   │   ├── inventory.png
+│   │   └── login.png
+│   └── tls-setup.md
 ├── monitoring/
 │   ├── blackbox/
 │   │   └── blackbox.yml
@@ -528,18 +704,29 @@ docker-infrastructure-lab/
 │   └── prometheus/
 │       └── prometheus.yml
 ├── nginx/
-│   └── conf.d/
-│       └── default.conf
+│   ├── conf.d/
+│   │   └── default.conf
+│   └── tls/
+│       └── server.ext
 ├── scripts/
-│   └── generate_secrets.sh
+│   ├── backup_database.sh
+│   ├── backup_retention.sh
+│   ├── generate_inventory_credentials.py
+│   ├── generate_secrets.sh
+│   └── verify_backup.sh
 ├── tests/
 │   ├── docker_helpers.py
+│   ├── http_helpers.py
+│   ├── test_authentication.py
+│   ├── test_backup.py
+│   ├── test_backup_retention.py
 │   ├── test_database.py
 │   ├── test_http_security.py
 │   ├── test_infrastructure.py
 │   ├── test_monitoring.py
 │   ├── test_proxy.py
 │   ├── test_service.py
+│   ├── test_tls.py
 │   └── test_validation.py
 ├── .dockerignore
 ├── .env.example
@@ -580,34 +767,44 @@ Security measures include:
 - HTTP request body size limits.
 - Request rate limiting.
 
-The inventory application does not currently include
-user authentication or HTTPS.
+The project is designed for a trusted laboratory
+environment rather than production deployment.
 
-Grafana requires authentication and is restricted
-to the loopback interface.
+The inventory supports a single configuration operator.
+Multi-user management, MFA and account-based lockout
+are not current implemented.
 
-The application should remain accessible only
-within a trusted laboratory environment.
+Sessions use signed client-side cookies. Logging out
+clears the browser session, but does not individually
+revoke previously copied session cookies.
 
-CSRF protection does not replace authentication
-or authorization.
+Login rate limiting is based on the client IP observed
+by Nginx.
 
-Persistent storage does not replace database backups.
+HTTPS uses a private laboratory certificate authority.
+TLS terminates at the reverse proxy, while internal
+application traffic and independent Grafana access
+continue using HTTP.
 
-Request rate limiting is based on the client IP
-observed by Nginx.
+Private server keys and local service secrets are not
+encrypted at rest. The CA private key is encrypted,
+and the operator password is stored as a hash.
 
-Multiple clients behind a shared gateway or SSH
-tunnel may share the same request limit.
+Backups are logical PostgreSQL database archives.
+Database cluster roles and complete infrastructure
+recovery are outside their scope.
 
-Monitoring is based on HTTP probes rather than
-complete host or container performance metrics.
+Backup verification restores into a temporary database
+within the existing PostgreSQL server.
 
-Historical availability considers recorded probe results.
-Missing metrics are not counted as service failures.
+Local backups do not protect against complete storage
+or server lost. Off-site storage and scheduled backup
+execution are not currently configured.
 
-The monitoring stack does not currently include
-automated alert notifications.
+Historical availability considers recorded probe
+results. Missing metrics are not counted as failures.
+
+Automated alert notifications are not yet implemented.
 
 ## Roadmap
 
@@ -636,8 +833,11 @@ automated alert notifications.
 - [x] Prometheus metrics collection.
 - [x] Grafana dashboard provisioning.
 - [x] Monitoring integration tests.
-- [ ] Advanced infrastructure hardening.
-- [ ] Backup and recovery.
+- [x] Advanced infrastructure hardening.
+- [x] Backup and recovery.
+- [x] Backup integrity validation and retention.
+- [x] HTTPS and TLS certificate management.
+- [x] Operator authenticatoin and session security.
 - [ ] Continuous integration.
 - [ ] Technical documentation.
 

@@ -1,18 +1,21 @@
 import os
 import json
 import unittest
-from urllib.request import urlopen, Request
+
+from urllib.request import Request
 from urllib.error import HTTPError
-
-
-BASE_URL = os.getenv("TEST_BASE_URL", "http://127.0.0.1:8000")
+from http_helpers import BASE_URL, urlopen, authenticated_client
 
 class TestService(unittest.TestCase):
 
+	@classmethod
+	def setUpClass(cls):
+		cls.client = authenticated_client()
+
 	def test_index(self):
-		with urlopen(BASE_URL, timeout=5) as response:
+		with self.client.open(BASE_URL, timeout=5) as response:
 			self.assertEqual(response.status, 200)
-			self.assertTrue(response.read())
+			self.assertIn(b"IT Equipment Inventory", response.read())
 
 	def test_health(self):
 		with urlopen(BASE_URL + "/health", timeout=5) as response:
@@ -22,7 +25,7 @@ class TestService(unittest.TestCase):
 			self.assertEqual(data["database"], "connected")
 
 	def test_add_form(self):
-		with urlopen(BASE_URL + "/devices/new", timeout=5) as response:
+		with self.client.open(BASE_URL + "/devices/new", timeout=5) as response:
 			self.assertEqual(response.status, 200)
 			self.assertIn(b'name="csrf_token"', response.read())
 
@@ -34,14 +37,14 @@ class TestService(unittest.TestCase):
 		)
 
 		with self.assertRaises(HTTPError) as error:
-			urlopen(request, timeout=5)
+			self.client.open(request, timeout=5)
 
 		self.assertEqual(error.exception.code, 400)
 		self.assertIn(b"CSRF", error.exception.read())
 
 	def test_delete_requires_post(self):
 		with self.assertRaises(HTTPError) as error:
-			urlopen(BASE_URL + "/devices/2147483647/delete", timeout=5)
+			self.client.open(BASE_URL + "/devices/2147483647/delete", timeout=5)
 
 		self.assertEqual(error.exception.code, 405)
 

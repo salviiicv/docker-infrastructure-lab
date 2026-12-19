@@ -1,13 +1,21 @@
-from flask import Flask, jsonify, render_template, request, redirect, url_for, abort
-import psycopg
+from flask import Flask, jsonify, render_template, request, redirect, url_for, abort, session
+from pathlib import Path
 from database import get_connection, get_devices, create_device, get_device, update_device, delete_device
 from validation import validate_device, DEVICE_TYPES, STATUSES
-
-import os
-from pathlib import Path
 from flask_wtf.csrf import CSRFProtect
+from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.security import check_password_hash
+
+import psycopg
+import os
 
 app = Flask(__name__)
+
+app.wsgi_app = ProxyFix(
+	app.wsgi_app,
+	x_for=0,
+	x_proto=1
+)
 
 app.config["SECRET_KEY"] = Path(
 	os.environ["FLASK_SECRET_KEY_FILE"]
@@ -16,7 +24,69 @@ app.config["SECRET_KEY"] = Path(
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
+app.config["SESSION_COOKIE_NAME"] = "inventory_session"
+app.config["SESSION_COOKIE_SECURE"] = True
+app.config["PERMANENT_SESSION_LIFETIME"] = 1800
+app.config["SESSION_REFRESH_EACH_REQUEST"] = False
+
+INVENTORY_USERNAME = os.environ["INVENTORY_USERNAME"]
+
+INVENTORY_PASSWORD_HASH = Path(
+	os.environ["INVENTORY_PASSWORD_HASH_FILE"]
+).read_text(encoding="utf-8").strip()
+
 csrf = CSRFProtect(app)
+
+@app.before_request
+def require_authentication():
+	public_endpoints = {
+		"login",
+		"health",
+		"static",
+		None
+	}
+
+	if request.endpoint in public_endpoints:
+		return None
+
+	if session.get("authenticated_user") != INVENTORY_USERNAME:
+		return redirect(url_for("login"), code=303)
+
+	return None
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+	if session.get("authenticated_user") == INVENTORY_USERNAME:
+		return redirect(url_for("index"), code=303)
+
+	if request.method == "POST":
+		username = request.form.get("username", "")
+		password = request.form.get("password", "")
+
+		password_valid = (
+			len(password) <= 128
+			and check_password_hash(
+				INVENTORY_PASSWORD_HASH, password
+			)
+		)
+
+		if username == INVENTORY_USERNAME and password_valid:
+			session.clear()
+			session["authenticated_user"] = INVENTORY_USERNAME
+			session.permanent = True
+
+			return redirect(url_for("index"), code=303)
+
+		return render_template(
+			"login.html",
+			error="Invalid username or password."
+		), 401
+	return render_template("login.html", error=None)
+
+@app.route("/logout", methods=["POST"])
+def logout():
+	session.clear()
+	return redirect(url_for("login"), code=303)
 
 @app.route("/")
 def index():

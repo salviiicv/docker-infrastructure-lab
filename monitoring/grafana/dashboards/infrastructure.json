@@ -185,6 +185,53 @@
 				"sort": "desc"
 				}
 			}
+		},
+		{
+			"id": 5,
+			"title": "TLS Certificate Expiration",
+			"type": "stat",
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus-lab"
+			},
+			"gridPos": {
+				"h": 5,
+				"w": 24,
+				"x": 0,
+				"y": 28
+			},
+			"targets": [
+				{
+					"refId": "A",
+					"expr": "(probe_ssl_earliest_cert_expiry{job=\"http_probe\",service=\"end_to_end\"} - time()) / 86400",
+					"legendFormat": "nginx",
+					"instant": true,
+					"range": false
+				}
+			],
+			"fieldConfig": {
+				"defaults": {
+					"unit": "suffix: days",
+					"decimals": 1,
+					"color": {
+						"mode": "thresholds"
+					},
+					"thresholds": {
+						"mode": "absolute",
+						"steps": [
+							{"color": "red", "value": null},
+							{"color": "orange", "value": 7},
+							{"color": "green", "value": 30}
+						]
+					}
+				},
+				"overrides": []
+			},
+			"options": {
+				"colorMode": "value",
+				"graphMode": "none",
+				"textMode": "value_and_name"
+			}
 		}
 	]
 }

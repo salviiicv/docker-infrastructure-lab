@@ -192,3 +192,37 @@ td:first-child {
 .button-danger:hover {
 	background: #991b1b;
 }
+
+.login-form {
+	box-shadow: 0 4px 16px #1724370a;
+}
+
+.login-form .form-grid {
+	grid-template-columns: 1fr;
+}
+
+.login-form .button {
+	width: 100%;
+}
+
+@media (max-width: 600px) {
+	.login-container {
+		margin-top: 40px;
+	}
+}
+
+.header-actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+
+.button-secondary {
+	background: #e2e8f0;
+	color: #172437;
+}
+
+.button-secondary:hover {
+	background: #cbd5e1;
+}

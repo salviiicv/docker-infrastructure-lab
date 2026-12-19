@@ -2,6 +2,7 @@ import unittest
 import json
 import subprocess
 import base64
+import time
 
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -97,7 +98,8 @@ class TestMonitoring(unittest.TestCase):
 	def test_monitoring_read_only(self):
 		for service in (
 			self.blackbox,
-			self.prometheus
+			self.prometheus,
+			self.grafana
 		):
 
 			with self.subTest(service=service["Name"]):
@@ -209,4 +211,50 @@ class TestMonitoring(unittest.TestCase):
 			"Docker Infrastructure Lab"
 		)
 
-		self.assertEqual(len(dashboard["panels"]), 4)
+		self.assertEqual(len(dashboard["panels"]), 5)
+
+	def test_https_probe(self):
+		results = query_prometheus(
+			'probe_http_ssl{job="http_probe",service="end_to_end"}'
+		)
+
+		self.assertEqual(len(results), 1)
+		self.assertEqual(float(results[0]["value"][1]), 1)
+
+	def test_tls_certificate_expiry(self):
+		results = query_prometheus(
+			'probe_ssl_earliest_cert_expiry{job="http_probe",service="end_to_end"}'
+		)
+
+		self.assertEqual(len(results), 1)
+
+		expiry = float(results[0]["value"][1])
+
+		self.assertGreater(expiry, time.time())
+
+	def test_monitoring_resources(self):
+		for service, cpu, memory, pids in (
+			(self.blackbox, 250000000, 128, 50),
+			(self.prometheus, 500000000, 512, 100),
+			(self.grafana, 500000000, 512, 150)
+		):
+			with self.subTest(service=service["Name"]):
+				host = service["HostConfig"]
+
+				self.assertEqual(host["NanoCpus"], cpu)
+				self.assertEqual(host["Memory"], memory * 1024 * 1024)
+				self.assertEqual(host["PidsLimit"], pids)
+
+	def test_monitoring_logging(self):
+		for service in (
+			self.blackbox,
+			self.prometheus,
+			self.grafana
+		):
+
+			with self.subTest(service=service["Name"]):
+				logs = service["HostConfig"]["LogConfig"]
+
+				self.assertEqual(logs["Type"], "json-file")
+				self.assertEqual(logs["Config"]["max-size"], "10m")
+				self.assertEqual(logs["Config"]["max-file"], "3")

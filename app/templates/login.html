@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Sign In | Docker Infrastructure Lab</title>
+	<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+	<main class="container login-container">
+		<header class="page-header">
+			<h1>Docker Infrastructure Lab</h1>
+			<p>Sign in to access the inventory.</p>
+		</header>
+
+		<form method="POST" class="device-form login-form">
+			<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+			{% if error %}
+			<p class="form-error" role="alert">{{ error }}</p>
+			{% endif %}
+
+			<div class="form-grid">
+				<label>
+					Username
+					<input name="username" autocomplete="username" maxlength="64" required>
+				</label>
+
+				<label>
+					Password
+					<input type="password" name="password" autocomplete="current-password" maxlength="128" required>
+				</label>
+			</div>
+
+			<div class="form-actions">
+				<button type="submit" class="button">Sign In</button>
+			</div>
+		</form>
+	</main>
+</body>
+</html>

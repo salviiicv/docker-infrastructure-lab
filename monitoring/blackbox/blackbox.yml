@@ -7,3 +7,15 @@ modules:
       valid_status_codes: [200]
       preferred_ip_protocol: ip4
       follow_redirects: false
+  https_health:
+    prober: http
+    timeout: 5s
+    http:
+      method: GET
+      valid_status_codes: [200]
+      preferred_ip_protocol: ip4
+      follow_redirects: false
+      fail_if_not_ssl: true
+      tls_config:
+        ca_file: /etc/blackbox_exporter/ca.crt
+        insecure_skip_verify: false

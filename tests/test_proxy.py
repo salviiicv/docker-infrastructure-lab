@@ -37,7 +37,7 @@ class TestProxy(unittest.TestCase):
 		)
 
 	def test_proxy_port_binding(self):
-		bindings = self.host["PortBindings"]["8080/tcp"]
+		bindings = self.host["PortBindings"]["8443/tcp"]
 		self.assertEqual(len(bindings), 1)
 		self.assertEqual(bindings[0]["HostIp"], "127.0.0.1")
 

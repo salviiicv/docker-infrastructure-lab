@@ -58,7 +58,8 @@ class TestDatabase(unittest.TestCase):
 
 		self.assertEqual(targets, {
 			"/run/secrets/postgres_app_password",
-			"/run/secrets/flask_secret_key"
+			"/run/secrets/flask_secret_key",
+			"/run/secrets/inventory_password_hash"
 		})
 
 	def test_application_database_user(self):

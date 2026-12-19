@@ -2,9 +2,8 @@ import os
 import unittest
 
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
-
-BASE_URL = os.getenv("TEST_BASE_URL", "http://127.0.0.1:8000")
+from urllib.request import Request
+from http_helpers import BASE_URL, urlopen
 
 
 class TestHTTPSecurity(unittest.TestCase):

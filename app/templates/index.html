@@ -14,9 +14,19 @@
 				<p>{{ devices|length }} devices registered</p>
 			</div>
 
-			<a class="button" href="{{ url_for('add_device') }}">
-				Add Device
-			</a>
+			<div class="header-actions">
+				<a class="button" href="{{ url_for('add_device') }}">
+					Add Device
+				</a>
+
+				<form method="post" action="{{ url_for('logout') }}">
+					<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+					<button type="submit" class="button button-secondary">
+						Sign Out
+					</button>
+				</form>
+			</div>
 		</header>
 
 		<div class="table-wrapper">
