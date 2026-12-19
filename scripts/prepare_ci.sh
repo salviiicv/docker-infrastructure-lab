@@ -42,7 +42,7 @@ print(generate_password_hash(
 	os.environ["TEST_INVENTORY_PASSWORD"],
 	method="scrypt:32768:8:3"
 ))
-' > /secrets/inventory_password_hash.txt
+' > secrets/inventory_password_hash.txt
 
 chmod 644 secrets/inventory_password_hash.txt
 
